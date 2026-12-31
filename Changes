@@ -1,6 +1,8 @@
 Revision history for Module-Metadata
 
 {{$NEXT}}
+  - a "class" declaration with its version on one line and its attributes on
+    the next has its version read (GH#33)
 
 1.000040  2026-08-10 21:34:29Z
   - update taint support detection in a test to handle an upcoming change in
