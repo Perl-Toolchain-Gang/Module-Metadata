@@ -90,6 +90,29 @@ my $CLASS_REGEXP = qr{  # match a class declaration (core since 5.38)
   [:;\{]                # attribute start, semicolon line terminator or block start
 }x;
 
+# $CLASS_REGEXP_CONTINUED is $CLASS_REGEXP with its terminator left off, for
+# a declaration written as
+#
+#   class Device::Chip::CC1101 0.03
+#      extends Device::Chip;
+#
+# which Object::Pad's own documentation and the module the issue was filed
+# against are both written in.  See GH#33.
+#
+# $CLASS_REGEXP does match such a line, but wrongly: its terminator is
+# [:;\{], and the ":" of "A::B" is one, so the engine backs the package name
+# up to "A", reads no version, and takes the ":" as an attribute.  So this is
+# tried first, and while it matches, $CLASS_REGEXP's answer is not used.
+my $CLASS_REGEXP_CONTINUED = qr{  # a class declaration continued on the next line
+  ^[\s\{;]*             # intro chars on a line
+  class                 # the word 'class'
+  \s+                   # whitespace
+  ($PKG_NAME_REGEXP)    # a package name
+  \s*                   # optional whitespace
+  ($V_NUM_REGEXP)       # a version number, which is what's held for later
+  \s*                   # and then nothing on this line
+}x;
+
 my $VARNAME_REGEXP = qr{ # match fully-qualified VERSION name
   ([\$*])         # sigil - $ or *
   (
@@ -555,6 +578,11 @@ sub _parse_fh {
   my $in_end = 0;
   my $encoding = '';
 
+  # What a class declaration that ends after its version said, so that the
+  # line after it is taken as its attributes rather than as something else.
+  # See $CLASS_REGEXP_CONTINUED.
+  my @continuing;
+
   while (defined( my $line = <$fh> )) {
     my $line_num = $.;
 
@@ -612,13 +640,36 @@ sub _parse_fh {
 
     last if $line eq '__DATA__';
 
+    # A class declaration whose attributes are on the next line is held here,
+    # so that the line after it is taken as its attributes.  See
+    # $CLASS_REGEXP_CONTINUED for why this is asked before the declaration
+    # below is.
+    @continuing = $line =~ /$CLASS_REGEXP_CONTINUED/ ? ($1, $2) : ();
+
     # parse $line to see if it's a $VERSION declaration
     my( $version_sigil, $version_fullname, $version_package ) =
       index($line, 'VERSION') >= 1
         ? $self->_parse_version_expression( $line )
         : ();
 
-    if ( $line =~ /$PKG_REGEXP/o or $line =~ /$CLASS_REGEXP/ ) {
+    if ( @continuing ) {
+      # The declaration on this line, and its attributes are on the next.
+      # Everything its own line says is here, and it is what's used:
+      # $CLASS_REGEXP matches such a line too, and answers it wrongly, so
+      # this is asked first.  See $CLASS_REGEXP_CONTINUED.
+      my( $declared, $version ) = @continuing;
+      $package = $declared;
+      push( @packages, $package ) unless grep( $package eq $_, @packages );
+      $need_vers = 0;
+
+      unless ( exists $vers{$package} and defined $vers{$package} ) {
+        my $dwim_version = eval { _dwim_version($version) };
+        croak "Version '$version' from $self->{filename} does not appear to be valid:\n$line\n\nThe fatal error was: $@\n"
+          unless defined $dwim_version;  # "0" is OK!
+        $vers{$package} = $dwim_version;
+      }
+    }
+    elsif ( $line =~ /$PKG_REGEXP/o or $line =~ /$CLASS_REGEXP/ ) {
       $package = $1;
       my $version = $2;
       push( @packages, $package ) unless grep( $package eq $_, @packages );

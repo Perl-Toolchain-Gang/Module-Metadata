@@ -579,6 +579,67 @@ class Simple v1.2.3_4 :isa(Complex) {
   all_versions => { Simple => 'v1.2.3_4' },
 },
 {
+  # GH#33: Object::Pad's own documentation, and the module the issue was
+  # filed against, both write a class declaration with its attributes on the
+  # next line.
+  name => 'class NAME VERSION, ATTRIBUTE ON NEXT LINE',
+  code => <<'---',
+class Simple 0.03
+   extends Device::Chip;
+---
+  vers => '0.03',
+  all_versions => { Simple => '0.03' },
+},
+{
+  name => 'class NAME VERSION, COLON ATTRIBUTE ON NEXT LINE',
+  code => <<'---',
+class Simple 1.23
+   :isa(Complex);
+---
+  vers => '1.23',
+  all_versions => { Simple => '1.23' },
+},
+{
+  name => 'class NAME VERSION, BLOCK ON NEXT LINE',
+  code => <<'---',
+class Simple 1.23
+{
+  1;
+}
+---
+  vers => '1.23',
+  all_versions => { Simple => '1.23' },
+},
+{
+  name => 'class NAME VERSION, MORE THAN ONE ATTRIBUTE LINE',
+  code => <<'---',
+class Simple 1.23
+   extends Complex
+   with Another;
+---
+  vers => '1.23',
+  all_versions => { Simple => '1.23' },
+},
+{
+  name => 'class NAME, NO VERSION, ATTRIBUTE ON NEXT LINE',
+  code => <<'---',
+class Simple
+   extends Complex;
+---
+  vers => $undef,
+  all_versions => { main => '' },
+},
+{
+  name => 'class NAME VERSION, A COMMENT BEFORE THE ATTRIBUTE',
+  code => <<'---',
+class Simple 1.23
+   # a note about the class
+   extends Complex;
+---
+  vers => '1.23',
+  all_versions => { Simple => '1.23' },
+},
+{
   name => 'set from separately-initialised variable, two lines',
   code => <<'---',
 package Simple;
